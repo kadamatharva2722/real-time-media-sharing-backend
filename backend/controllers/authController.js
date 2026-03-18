@@ -45,11 +45,14 @@ const login = async (req, res) => {
     const user = await User.findOne({ email });
 
     if (user && (await user.matchPassword(password))) {
+      const token = generateToken(user._id);
+
+      console.log("GENERATED TOKEN:", token); // 🔥 IMPORTANT
       res.json({
         _id: user._id,
         name: user.name,
         email: user.email,
-        token: generateToken(user._id),
+        token: token,
       });
     } else {
       res.status(401).json({ message: 'Invalid email or password' });
