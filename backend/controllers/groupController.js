@@ -71,8 +71,58 @@ const getUserGroups = async (req, res) => {
   }
 };
 
+// @desc    Get group details
+// @route   GET /groups/:id
+// @access  Private
+const getGroupById = async (req, res) => {
+  try {
+    const group = await Group.findById(req.params.id)
+      .populate('members', 'name email profilePic')
+      .populate('admin', 'name email');
+    
+    if (!group) {
+      return res.status(404).json({ message: 'Group not found' });
+    }
+    
+    res.status(200).json(group);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// @desc    Update group details
+// @route   PUT /groups/:id
+// @access  Private
+const updateGroup = async (req, res) => {
+  try {
+    const { name, groupIcon } = req.body;
+    const group = await Group.findById(req.params.id);
+
+    if (!group) {
+      return res.status(404).json({ message: 'Group not found' });
+    }
+
+    // Only admin can update
+    if (group.admin.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: 'Only admins can edit group info' });
+    }
+
+    group.name = name || group.name;
+    group.groupIcon = groupIcon !== undefined ? groupIcon : group.groupIcon;
+    
+    await group.save();
+    
+    const updatedGroup = await group.populate('members', 'name email profilePic');
+    res.status(200).json(updatedGroup);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 module.exports = {
   createGroup,
   joinGroup,
-  getUserGroups
+  getUserGroups,
+  getGroupById,
+  updateGroup
 };

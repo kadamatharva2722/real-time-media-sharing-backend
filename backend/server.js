@@ -47,6 +47,12 @@ app.use('/groups', groupRoutes);
 app.use('/media', mediaRoutes);
 app.use('/messages', messageRoutes);
 
+// 🔍 404 Handler
+app.use((req, res, next) => {
+  console.log(`[404] ${req.method} ${req.url}`);
+  res.status(404).send(`Cannot ${req.method} ${req.url}`);
+});
+
 // Global Error Handler
 app.use((err, req, res, next) => {
   console.error("GLOBAL ERROR:", err);

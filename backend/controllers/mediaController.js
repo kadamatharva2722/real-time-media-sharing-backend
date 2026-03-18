@@ -34,18 +34,27 @@ const upload = multer({
 });
 
 // Controller
+// Controller
 const uploadMedia = async (req, res) => {
   try {
-    console.log("FILE:", req.file);
-
-    if (!req.file) {
-      return res.status(400).json({ message: 'No media file provided' });
+    // Handle Multiple Files
+    if (req.files && req.files.length > 0) {
+      const urls = req.files.map(file => file.path);
+      return res.status(200).json({
+        urls: urls,
+        type: 'multiple_images'
+      });
     }
 
-    res.status(200).json({
-      url: req.file.path,
-      type: req.file.mimetype?.startsWith('video') ? 'video' : 'image'
-    });
+    // Handle Single File
+    if (req.file) {
+      return res.status(200).json({
+        url: req.file.path,
+        type: req.file.mimetype?.startsWith('video') ? 'video' : 'image'
+      });
+    }
+
+    return res.status(400).json({ message: 'No media file provided' });
 
   } catch (error) {
     console.error("UPLOAD ERROR:", error);
