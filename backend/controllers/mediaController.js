@@ -3,6 +3,11 @@ const { CloudinaryStorage } = require('multer-storage-cloudinary');
 const multer = require('multer');
 require('dotenv').config();
 
+// Check for missing env variables
+if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+  console.error("CRITICAL: Cloudinary environment variables are missing!");
+}
+
 // Cloudinary config
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -13,9 +18,12 @@ cloudinary.config({
 // Storage config
 const storage = new CloudinaryStorage({
   cloudinary: cloudinary,
-  params: {
-    folder: 'realtime_imgvdo',
-    resource_type: 'auto',
+  params: async (req, file) => {
+    return {
+      folder: 'realtime_imgvdo',
+      resource_type: 'auto',
+      public_id: `media-${Date.now()}`,
+    };
   },
 });
 

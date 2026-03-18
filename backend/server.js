@@ -17,6 +17,13 @@ connectDB();
 
 const app = express();
 app.use(cors());
+
+// NEW: Raw request logger
+app.use((req, res, next) => {
+  console.log(`[${new Date().toLocaleTimeString()}] ${req.method} ${req.url}`);
+  next();
+});
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -31,11 +38,23 @@ const io = new Server(server, {
 });
 socketHandler(io);
 
+// Ping test
+app.get('/ping', (req, res) => res.send('pong'));
+
 // Routes mounting
 app.use('/auth', authRoutes);
 app.use('/groups', groupRoutes);
 app.use('/media', mediaRoutes);
 app.use('/messages', messageRoutes);
+
+// Global Error Handler
+app.use((err, req, res, next) => {
+  console.error("GLOBAL ERROR:", err);
+  res.status(500).json({ 
+    message: err.message || "An internal server error occurred",
+    error: process.env.NODE_ENV === 'development' ? err : {}
+  });
+});
 
 const PORT = process.env.PORT || 5000;
 
