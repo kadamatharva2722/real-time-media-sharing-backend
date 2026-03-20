@@ -1,4 +1,7 @@
 const Message = require('../models/Message');
+const Group = require('../models/Group');
+const User = require('../models/User');
+const { detectAndMatch } = require('../services/FaceService');
 
 const userSockets = new Map(); // Map userID to socketID
 
@@ -22,18 +25,47 @@ const socketHandler = (io) => {
     socket.on('send_media', async (data) => {
       // data: { groupId, senderId, content, type (text/image/video) }
       try {
+        const group = await Group.findById(data.groupId).populate('members', 'faceEmbeddings');
+        let visibleTo = [];
+
+        // Smart Face Sharing Logic
+        if (data.visibleTo && Array.isArray(data.visibleTo)) {
+          // Optimized: Use pre-calculated visibility from frontend preview
+          visibleTo = data.visibleTo;
+        } else if (group.smartFaceSharing && (data.type === 'image' || data.type === 'multiple_images')) {
+          const imageUrl = Array.isArray(data.content) ? data.content[0] : data.content;
+          const matchedIds = await detectAndMatch(imageUrl, group.members);
+          
+          if (matchedIds !== null) {
+            // Inclusion rules: Everyone in the photo + the sender
+            visibleTo = [...new Set([...matchedIds, data.senderId])];
+          } else {
+            // Fallback: No faces detected, visible to everyone
+            visibleTo = [];
+          }
+        }
+
         const message = await Message.create({
           group: data.groupId,
           sender: data.senderId,
           content: data.content,
           type: data.type,
-          status: 'delivered'
+          status: 'delivered',
+          visibleTo: visibleTo.length > 0 ? visibleTo : undefined
         });
         
         const populatedMessage = await message.populate('sender', 'name email');
         
-        // Broadcast to group room
-        io.to(data.groupId).emit('receive_media', populatedMessage);
+        // Broadcast logic
+        if (visibleTo.length > 0) {
+            // Only emit to matched users
+            visibleTo.forEach(userId => {
+                io.to(userId).emit('receive_media', populatedMessage);
+            });
+        } else {
+            // Broadcast to group room (everyone)
+            io.to(data.groupId).emit('receive_media', populatedMessage);
+        }
       } catch (error) {
         console.error('Socket message error', error);
       }

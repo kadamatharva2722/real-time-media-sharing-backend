@@ -77,14 +77,22 @@ const getUserGroups = async (req, res) => {
 const getGroupById = async (req, res) => {
   try {
     const group = await Group.findById(req.params.id)
-      .populate('members', 'name email profilePic')
+      .populate('members', 'name email profilePic faceEmbeddings')
       .populate('admin', 'name email');
     
     if (!group) {
       return res.status(404).json({ message: 'Group not found' });
     }
+
+    // Transform members to hide embeddings but show registration status
+    const groupObj = group.toObject();
+    groupObj.members = groupObj.members.map(member => ({
+      ...member,
+      hasFaceRegistered: member.faceEmbeddings && member.faceEmbeddings.length > 0,
+      faceEmbeddings: undefined // Don't send embeddings to frontend
+    }));
     
-    res.status(200).json(group);
+    res.status(200).json(groupObj);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -109,6 +117,9 @@ const updateGroup = async (req, res) => {
 
     group.name = name || group.name;
     group.groupIcon = groupIcon !== undefined ? groupIcon : group.groupIcon;
+    if (req.body.smartFaceSharing !== undefined) {
+      group.smartFaceSharing = req.body.smartFaceSharing;
+    }
     
     await group.save();
     

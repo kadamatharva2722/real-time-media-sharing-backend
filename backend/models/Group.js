@@ -6,6 +6,7 @@ const groupSchema = new mongoose.Schema({
   admin: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   members: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   groupIcon: { type: String, default: '' },
+  smartFaceSharing: { type: Boolean, default: false },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Group', groupSchema);

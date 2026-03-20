@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const generateToken = require('../utils/generateToken');
+const { getFaceDescriptor } = require('../services/FaceService');
 
 // @desc    Register a new user
 // @route   POST /auth/signup
@@ -115,9 +116,45 @@ const updateProfile = async (req, res) => {
   }
 };
 
+// @desc    Register face embeddings
+// @route   POST /auth/register-face
+// @access  Private
+const registerFace = async (req, res) => {
+  try {
+    const { images } = req.body; // Array of 3 Cloudinary URLs
+    if (!images || images.length < 3) {
+      return res.status(400).json({ message: 'Please provide 3 face images' });
+    }
+
+    const descriptors = [];
+    for (const imageUrl of images) {
+      const descriptor = await getFaceDescriptor(imageUrl);
+      if (descriptor) {
+        descriptors.push(descriptor);
+      }
+    }
+
+    if (descriptors.length === 0) {
+      return res.status(400).json({ message: 'No faces detected in the provided images' });
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    user.faceEmbeddings = descriptors;
+    await user.save();
+
+    res.json({ message: 'Face registered successfully', count: descriptors.length });
+  } catch (error) {
+    console.error('Face registration error:', error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
 module.exports = {
   signup,
   login,
   getProfile,
   updateProfile,
+  registerFace,
 };

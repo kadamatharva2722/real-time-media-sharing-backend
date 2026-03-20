@@ -38,7 +38,14 @@ const getGroupMessages = async (req, res) => {
     if (!group) return res.status(404).json({ message: 'Group not found' });
     if (!group.members.includes(req.user._id)) return res.status(403).json({ message: 'Not a member of this group' });
 
-    const messages = await Message.find({ group: groupId }).populate('sender', 'name email').sort('createdAt');
+    const messages = await Message.find({ 
+      group: groupId,
+      $or: [
+        { visibleTo: { $size: 0 } }, // Visible to all
+        { visibleTo: req.user._id }, // User is in the visibleTo list
+        { sender: req.user._id }      // User is the sender
+      ]
+    }).populate('sender', 'name email').populate('visibleTo', 'name').sort('createdAt');
     
     // Also mark pending messages as delivered for this user if needed (offline support implementation)
     // In a full implementation, we might track delivery per user, but for simplicity here we assume if they fetch it, they get it.
